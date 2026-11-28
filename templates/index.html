@@ -5,9 +5,16 @@
     <title>Лабораторная 3 — Вариант 5</title>
     <link rel="stylesheet" href="/static/style.css">
     <script>
-        // Только записываем токен, НЕ отправляем форму
         function correctCaptcha(response) {
             document.getElementsByName('resp')[0].value = response;
+        }
+
+        // Сбрасываем капчу при ошибке
+        function resetCaptcha() {
+            if (typeof grecaptcha !== 'undefined') {
+                grecaptcha.reset();
+            }
+            document.getElementsByName('resp')[0].value = '';
         }
     </script>
     <script src="https://www.google.com/recaptcha/api.js" async defer></script>
@@ -26,10 +33,10 @@
 
             <div class="g-recaptcha"
                  data-sitekey="{{ site_key }}"
-                 data-callback="correctCaptcha"></div>
+                 data-callback="correctCaptcha"
+                 data-expired-callback="resetCaptcha"></div>
 
-            <!-- Обычная кнопка submit — отправляет форму один раз -->
-            <button type="submit" id="submitBtn">Обработать</button>
+            <button type="submit">Обработать</button>
         </form>
     </div>
 </body>
