@@ -105,18 +105,25 @@ async def process_form(
     resp: str = Form(""),
     file: UploadFile = File(...),
 ):
+
     # 1. Проверка Google Captcha — ТОЛЬКО В ПРОДАКШЕНЕ (на Render)
-    # Локально капча не проверяется из-за недоступности google.com в РФ
     if IS_PRODUCTION:
         payload = {"secret": SECRET_KEY, "response": resp}
         r = requests.post(
             url="https://www.google.com/recaptcha/api/siteverify",
             data=payload
         )
-        if not r.json().get("success"):
+        result = r.json()
+        print("=== CAPTCHA DEBUG ===")
+        print(f"SECRET_KEY = {SECRET_KEY[:10]}...{SECRET_KEY[-4:]}")
+        print(f"resp token length = {len(resp)}")
+        print(f"resp token = {resp[:30]}...")
+        print(f"Google answer = {result}")
+        print("=====================")
+        if not result.get("success"):
             raise HTTPException(
                 status_code=400,
-                detail="Ошибка проверки капчи. Подтвердите, что вы не робот."
+                detail=f"Ошибка проверки капчи. Google: {result}"
             )
 
     # 2. Обработка изображения
