@@ -5,12 +5,9 @@
     <title>Лабораторная 3 — Вариант 5</title>
     <link rel="stylesheet" href="/static/style.css">
     <script>
-        // Функция объявляем ДО загрузки api.js — так Google гарантированно её найдёт
+        // Только записываем токен, НЕ отправляем форму
         function correctCaptcha(response) {
-            // Записываем токен в скрытое поле
             document.getElementsByName('resp')[0].value = response;
-            // Автоматически отправляем форму после прохождения капчи
-            document.getElementById('myForm').submit();
         }
     </script>
     <script src="https://www.google.com/recaptcha/api.js" async defer></script>
@@ -28,10 +25,11 @@
             <input type="hidden" name="resp" value="">
 
             <div class="g-recaptcha"
-                 data-sitekey="6LfMMDYuAAAAANWjlkwqTuX9p4GSPuczyXM32wU6"
+                 data-sitekey="{{ site_key }}"
                  data-callback="correctCaptcha"></div>
 
-            <button type="submit">Обработать</button>
+            <!-- Обычная кнопка submit — отправляет форму один раз -->
+            <button type="submit" id="submitBtn">Обработать</button>
         </form>
     </div>
 </body>
