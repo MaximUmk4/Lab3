@@ -1,0 +1,137 @@
+"""
+Лабораторная работа №3, Вариант 5.
+Веб-приложение: изменение размера картинки по масштабу +
+графики распределения цветов исходной и полученной картинки.
+Стек: FastAPI + Pillow + Matplotlib + Jinja2 + Google reCAPTCHA v2
+"""
+
+import os
+import io
+
+import matplotlib
+matplotlib.use('Agg')  # безголовый режим для сервера без GUI
+import matplotlib.pyplot as plt
+
+import numpy as np
+import requests
+from PIL import Image
+
+from fastapi import FastAPI, Request, Form, File, UploadFile, HTTPException
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+app = FastAPI()
+
+# Подключение статики и шаблонов
+app.mount("/static", StaticFiles(directory="static"), name="static")
+templates = Jinja2Templates(directory="templates")
+
+# Создаём папки для результатов, если их нет
+os.makedirs("static/uploads", exist_ok=True)
+os.makedirs("static/graphs", exist_ok=True)
+
+# === КЛЮЧИ CAPTCHA (п. 3.13.11 методички) ===
+SECRET_KEY = os.getenv(
+    "RECAPTCHA_SECRET_KEY",
+    "6LfMMDYuAAAAAJ2bEO-RVlZ3QAegSNSi1JyvONt"
+)
+
+# === ПЕРЕКЛЮЧАТЕЛЬ ОКРУЖЕНИЯ ===
+# Локально ENVIRONMENT не задан → IS_PRODUCTION = False
+# На Render зададим переменную ENVIRONMENT=production
+IS_PRODUCTION = os.getenv("ENVIRONMENT", "local") == "production"
+
+
+def plot_color_distribution(image_np: np.ndarray, title: str, save_path: str):
+    """Строит гистограмму распределения цветов по каналам R, G, B."""
+    plt.figure(figsize=(6, 4))
+    colors = ('r', 'g', 'b')
+    for i, color in enumerate(colors):
+        hist, bins = np.histogram(image_np[:, :, i], bins=256, range=(0, 256))
+        plt.plot(bins[:-1], hist, color=color, alpha=0.7,
+                 label=f'{color.upper()} channel')
+    plt.title(title)
+    plt.xlabel('Pixel Value')
+    plt.ylabel('Frequency')
+    plt.legend()
+    plt.grid(True, linestyle='--', alpha=0.5)
+    plt.tight_layout()
+    plt.savefig(save_path)
+    plt.close()
+
+
+def process_image(image_bytes: bytes, scale: float, filename: str):
+    """Меняет размер изображения и строит два графика распределения цветов."""
+    img = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+
+    # 1. Масштабирование (Вариант 5)
+    new_w = max(1, int(img.width * scale))
+    new_h = max(1, int(img.height * scale))
+    resized = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+    # Безопасное имя файла (без спецсимволов)
+    safe_name = "".join(c for c in filename if c.isalnum() or c in ('.', '_'))
+
+    # Сохраняем обработанное изображение
+    res_img_path = f"static/uploads/resized_{safe_name}"
+    resized.save(res_img_path)
+
+    # 2. Строим графики распределения цветов
+    orig_np = np.array(img)
+    res_np = np.array(resized)
+
+    orig_graph = f"static/graphs/orig_{safe_name}.png"
+    res_graph = f"static/graphs/res_{safe_name}.png"
+
+    plot_color_distribution(orig_np, "Оригинал: распределение цветов", orig_graph)
+    plot_color_distribution(res_np, "Результат: распределение цветов", res_graph)
+
+    return res_img_path, orig_graph, res_graph
+
+
+# === МАРШРУТЫ ===
+
+@app.get("/", response_class=HTMLResponse)
+async def read_root(request: Request):
+    """Главная страница с формой."""
+    return templates.TemplateResponse(request, "index.html")
+
+
+@app.post("/process", response_class=HTMLResponse)
+async def process_form(
+    request: Request,
+    scale: float = Form(...),
+    resp: str = Form(""),
+    file: UploadFile = File(...),
+):
+    # 1. Проверка Google Captcha — ТОЛЬКО В ПРОДАКШЕНЕ (на Render)
+    # Локально капча не проверяется из-за недоступности google.com в РФ
+    if IS_PRODUCTION:
+        payload = {"secret": SECRET_KEY, "response": resp}
+        r = requests.post(
+            url="https://www.google.com/recaptcha/api/siteverify",
+            data=payload
+        )
+        if not r.json().get("success"):
+            raise HTTPException(
+                status_code=400,
+                detail="Ошибка проверки капчи. Подтвердите, что вы не робот."
+            )
+
+    # 2. Обработка изображения
+    data = await file.read()
+    res_img, orig_graph, res_graph = process_image(data, scale, file.filename)
+
+    # 3. Возврат страницы результата
+    return templates.TemplateResponse(request, "result.html", {
+        "res_img": res_img,
+        "orig_graph": orig_graph,
+        "res_graph": res_graph,
+        "scale": scale,
+    })
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Результат</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Результат (масштаб = {{ scale }})</h1>
+
+        <div class="results">
+            <div class="result-item">
+                <h3>Обработанное изображение</h3>
+                <img src="/{{ res_img }}" alt="Resized">
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="results">
+            <div class="result-item">
+                <h3>Гистограмма — оригинал</h3>
+                <img src="/{{ orig_graph }}" alt="Original histogram">
+            </div>
+            <div class="result-item">
+                <h3>Гистограмма — результат</h3>
+                <img src="/{{ res_graph }}" alt="Resized histogram">
+            </div>
+        </div>
+
+        <div style="text-align:center; margin-top:20px;">
+            <a href="/"><button>Назад</button></a>
+        </div>
+    </div>
+</body>
+</html>

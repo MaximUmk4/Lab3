@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Лабораторная 3 — Вариант 5</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script>
+        // Функция объявляем ДО загрузки api.js — так Google гарантированно её найдёт
+        function correctCaptcha(response) {
+            // Записываем токен в скрытое поле
+            document.getElementsByName('resp')[0].value = response;
+            // Автоматически отправляем форму после прохождения капчи
+            document.getElementById('myForm').submit();
+        }
+    </script>
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Изменение масштаба изображения</h1>
+        <form id="myForm" action="/process" method="post" enctype="multipart/form-data">
+            <label>Выберите изображение:</label>
+            <input type="file" name="file" accept="image/*" required>
+
+            <label>Коэффициент масштаба (0.5 — уменьшить, 2.0 — увеличить):</label>
+            <input type="number" name="scale" step="0.1" min="0.1" max="5.0" value="1.0" required>
+
+            <input type="hidden" name="resp" value="">
+
+            <div class="g-recaptcha"
+                 data-sitekey="6LfMMDYuAAAAANWjlkwqTuX9p4GSPuczyXM32wU6"
+                 data-callback="correctCaptcha"></div>
+
+            <button type="submit">Обработать</button>
+        </form>
+    </div>
+</body>
+</html>
