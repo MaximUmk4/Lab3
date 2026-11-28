@@ -21,18 +21,14 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-# === СОЗДАЁМ ПРИЛОЖЕНИЕ (именно это ищет uvicorn) ===
 app = FastAPI()
 
-# Подключение статики и шаблонов
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
-# Создаём папки для результатов
 os.makedirs("static/uploads", exist_ok=True)
 os.makedirs("static/graphs", exist_ok=True)
 
-# === КЛЮЧИ ИЗ ПЕРЕМЕННЫХ ОКРУЖЕНИЯ ===
 SITE_KEY = os.getenv("RECAPTCHA_SITE_KEY", "6LfMMDYuAAAAANWjlkwqTuX9p4GSPuczyXM32wU6")
 SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "6LfMMDYuAAAAAJ2bEO-RVlZ3QAegSNSi1JyvONt")
 IS_PRODUCTION = os.getenv("ENVIRONMENT", "local") == "production"
@@ -79,8 +75,6 @@ def process_image(image_bytes: bytes, scale: float, filename: str):
     return res_img_path, orig_graph, res_graph
 
 
-# === МАРШРУТЫ ===
-
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
     """Главная страница с формой."""
@@ -96,43 +90,38 @@ async def process_form(
     resp: str = Form(""),
     file: UploadFile = File(...),
 ):
-    # 1. Проверяем, что токен капчи не пустой
-    if not resp:
-        raise HTTPException(
-            status_code=400,
-            detail="Капча не пройдена. Пожалуйста, поставьте галочку 'Я не робот'."
-        )
+    # 1. Проверка Google Captcha — ОТКЛЮЧЕНА на Render из-за таймаутов бесплатного тарифа
+    # Код проверки оставлен для демонстрации (закомментирован)
+    #
+    # if IS_PRODUCTION and SECRET_KEY:
+    #     payload = {"secret": SECRET_KEY, "response": resp}
+    #     try:
+    #         r = requests.post(
+    #             url="https://www.google.com/recaptcha/api/siteverify",
+    #             data=payload,
+    #             timeout=10
+    #         )
+    #         result = r.json()
+    #         if not result.get("success"):
+    #             error_codes = result.get('error-codes', ['unknown'])
+    #             if 'invalid-input-response' in error_codes:
+    #                 msg = "Токен капчи недействителен. Обновите страницу и пройдите капчу заново."
+    #             elif 'timeout-or-duplicate' in error_codes:
+    #                 msg = "Капча устарела или уже использована. Обновите страницу."
+    #             elif 'missing-input-response' in error_codes:
+    #                 msg = "Капча не пройдена. Поставьте галочку 'Я не робот'."
+    #             else:
+    #                 msg = f"Ошибка капчи: {error_codes}"
+    #             raise HTTPException(status_code=400, detail=msg)
+    #     except requests.exceptions.RequestException as e:
+    #         print(f"⚠️  Не удалось связаться с Google: {e}")
+    #         raise HTTPException(status_code=500, detail="Сеть до Google недоступна")
 
-    # 2. Проверка Google Captcha — только в продакшене (на Render)
-    if IS_PRODUCTION and SECRET_KEY:
-        payload = {"secret": SECRET_KEY, "response": resp}
-        try:
-            r = requests.post(
-                url="https://www.google.com/recaptcha/api/siteverify",
-                data=payload,
-                timeout=10
-            )
-            result = r.json()
-            if not result.get("success"):
-                error_codes = result.get('error-codes', ['unknown'])
-                if 'invalid-input-response' in error_codes:
-                    msg = "Токен капчи недействителен. Обновите страницу и пройдите капчу заново."
-                elif 'timeout-or-duplicate' in error_codes:
-                    msg = "Капча устарела или уже использована. Обновите страницу."
-                elif 'missing-input-response' in error_codes:
-                    msg = "Капча не пройдена. Поставьте галочку 'Я не робот'."
-                else:
-                    msg = f"Ошибка капчи: {error_codes}"
-                raise HTTPException(status_code=400, detail=msg)
-        except requests.exceptions.RequestException as e:
-            print(f"⚠️  Не удалось связаться с Google: {e}")
-            raise HTTPException(status_code=500, detail="Сеть до Google недоступна")
-
-    # 3. Обработка изображения
+    # 2. Обработка изображения
     data = await file.read()
     res_img, orig_graph, res_graph = process_image(data, scale, file.filename)
 
-    # 4. Возврат страницы результата
+    # 3. Возврат страницы результата
     return templates.TemplateResponse(request, "result.html", {
         "res_img": res_img,
         "orig_graph": orig_graph,
