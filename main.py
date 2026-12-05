@@ -1,5 +1,6 @@
 import os
 import io
+import time
 
 import matplotlib
 matplotlib.use('Agg')  # Без GUI — сохраняем графики в файл
@@ -9,7 +10,7 @@ import numpy as np
 import requests
 from PIL import Image
 
-from fastapi import FastAPI, Request, Form, File, UploadFile, HTTPException
+from fastapi import FastAPI, Request, Form, File, UploadFile, HTTPException, BackgroundTask
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -23,9 +24,17 @@ templates = Jinja2Templates(directory="templates")
 os.makedirs("static/uploads", exist_ok=True)
 os.makedirs("static/graphs", exist_ok=True)
 
-# Ключи Google reCAPTCHA v2
+# Ключи Google reCAPTCHA v2 (секретный — из переменных окружения)
 SITE_KEY = os.getenv("RECAPTCHA_SITE_KEY", "6LfMMDYuAAAAANWjlkwqTuX9p4GSPuczyXM32wU6")
 SECRET_KEY = os.getenv("RECAPTCHA_SECRET_KEY", "6LfMMDYuAAAAAJ2bEO-RVlZ3QAegSNSi1JyvfONt")
+
+
+def cleanup_files(file_paths: list[str]):
+    """Удаляет файлы через 60 секунд, чтобы браузер успел их загрузить."""
+    time.sleep(60)
+    for path in file_paths:
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def plot_color_distribution(image_np, title, save_path):
@@ -82,6 +91,7 @@ async def process_form(
     scale: float = Form(...),
     resp: str = Form(""),
     file: UploadFile = File(...),
+    background_tasks: BackgroundTask,  # Параметр для фоновых задач
 ):
     # Проверка Google reCAPTCHA v2
     if SECRET_KEY and resp:
@@ -97,9 +107,12 @@ async def process_form(
                 detail=f"Ошибка капчи: {result.get('error-codes', 'unknown')}",
             )
 
-    # Обработка изображения и возврат результата
+    # Обработка изображения
     data = await file.read()
     res_img, orig_graph, res_graph = process_image(data, scale, file.filename)
+
+    # Добавляем фоновую задачу на удаление файлов через 60 секунд
+    background_tasks.add_task(cleanup_files, [res_img, orig_graph, res_graph])
 
     return templates.TemplateResponse(request, "result.html", {
         "res_img": res_img,
