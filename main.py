@@ -88,10 +88,10 @@ async def read_root(request: Request):
 @app.post("/process", response_class=HTMLResponse)
 async def process_form(
     request: Request,
+    background_tasks: BackgroundTask,  # Исправлено: перемещено перед параметрами со значениями по умолчанию
     scale: float = Form(...),
     resp: str = Form(""),
     file: UploadFile = File(...),
-    background_tasks: BackgroundTask,  # Параметр для фоновых задач
 ):
     # Проверка Google reCAPTCHA v2
     if SECRET_KEY and resp:
