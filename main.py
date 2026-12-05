@@ -10,7 +10,7 @@ import numpy as np
 import requests
 from PIL import Image
 
-from fastapi import FastAPI, Request, Form, File, UploadFile, HTTPException, BackgroundTask
+from fastapi import FastAPI, Request, Form, File, UploadFile, HTTPException, BackgroundTasks
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -88,7 +88,7 @@ async def read_root(request: Request):
 @app.post("/process", response_class=HTMLResponse)
 async def process_form(
     request: Request,
-    background_tasks: BackgroundTask,  # Исправлено: перемещено перед параметрами со значениями по умолчанию
+    background_tasks: BackgroundTasks,  # Исправлено: BackgroundTasks (с 's')
     scale: float = Form(...),
     resp: str = Form(""),
     file: UploadFile = File(...),
